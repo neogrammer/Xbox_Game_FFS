@@ -19,14 +19,18 @@
 
 class ScrollingBackground
 {
+    friend class LayeredScrollingBG;
 public:
     ScrollingBackground() noexcept :
         mScreenHeight(0),
+        mScreenWidth(0),
         mTextureWidth(0),
         mTextureHeight(0),
         mScreenPos{},
         mTextureSize{},
-        mOrigin{}
+        mOrigin{},
+        mModifier{},
+        mMoving{}
     {
     }
 
@@ -36,7 +40,7 @@ public:
     ScrollingBackground(ScrollingBackground const&) = default;
     ScrollingBackground& operator= (ScrollingBackground const&) = default;
 
-    void Load(ID3D11ShaderResourceView* texture)
+    void Load(ID3D11ShaderResourceView* texture, float mod_ = 1.f, bool moving_ = false)
     {
         mTexture = texture;
 
@@ -60,26 +64,40 @@ public:
             mTextureWidth = int(desc.Width);
             mTextureHeight = int(desc.Height);
 
-            mTextureSize.x = 0.f;
+            mTextureSize.x = float(desc.Width);
             mTextureSize.y = float(desc.Height);
 
-            mOrigin.x = float(desc.Width) / 2.f;
+            mOrigin.x = 0.f;
             mOrigin.y = 0.f;
+
+            SetModifier(mod_);
+            SetMoving((moving_) ? 1 : 0);
         }
+    }
+
+    void SetModifier(float mod_)
+    {
+        mModifier = mod_;
+    }
+
+    void SetMoving(int moving_)
+    {
+        mMoving = moving_;
     }
 
     void SetWindow(int screenWidth, int screenHeight)
     {
+        mScreenWidth = screenWidth;
         mScreenHeight = screenHeight;
 
-        mScreenPos.x = float(screenWidth) / 2.f;
-        mScreenPos.y = float(screenHeight) / 2.f;
+        mScreenPos.x = 0.f;
+        mScreenPos.y = 0.f;
     }
 
-    void Update(float deltaY)
+    void Update(float deltaX)
     {
-        mScreenPos.y += deltaY;
-        mScreenPos.y = fmodf(mScreenPos.y, float(mTextureHeight));
+        mScreenPos.x += deltaX * mModifier * mMoving;
+        mScreenPos.x = fmodf(mScreenPos.x, float(mTextureWidth));
     }
 
     void Draw(DirectX::SpriteBatch* batch) const
@@ -87,11 +105,16 @@ public:
         using namespace DirectX;
 
         XMVECTOR screenPos = XMLoadFloat2(&mScreenPos);
+        DirectX::XMFLOAT2 mscreenPos2 = { mScreenPos.x + mTextureWidth, mScreenPos.y };
+        XMVECTOR screenPos2 = XMLoadFloat2(&mscreenPos2);
+
         XMVECTOR origin = XMLoadFloat2(&mOrigin);
 
-        if (mScreenPos.y < float(mScreenHeight))
+        if (mScreenPos.x < float(mScreenWidth))
         {
             batch->Draw(mTexture.Get(), screenPos, nullptr,
+                Colors::White, 0.f, origin, g_XMOne, SpriteEffects_None, 0.f);
+            batch->Draw(mTexture.Get(), screenPos2, nullptr,
                 Colors::White, 0.f, origin, g_XMOne, SpriteEffects_None, 0.f);
         }
 
@@ -102,11 +125,11 @@ public:
         batch->Draw(mTexture.Get(), screenPos, nullptr,
             Colors::White, 0.f, origin, g_XMOne, SpriteEffects_None, 0.f);
 
-        int pixels = static_cast<int>(XMVectorGetY(screenPos)) + mTextureHeight;
-        while (pixels < mScreenHeight)
+        int pixels = static_cast<int>(XMVectorGetY(screenPos)) + mTextureWidth;
+        while (pixels < mScreenWidth)
         {
             screenPos += textureSize;
-            pixels += mTextureHeight;
+            pixels += mTextureWidth;
 
             batch->Draw(mTexture.Get(), screenPos, nullptr,
                 Colors::White, 0.f, origin, g_XMOne, SpriteEffects_None, 0.f);
@@ -115,10 +138,13 @@ public:
 
 private:
     int                                                 mScreenHeight;
+    int                                                 mScreenWidth;
     int                                                 mTextureWidth;
     int                                                 mTextureHeight;
     DirectX::XMFLOAT2                                   mScreenPos;
     DirectX::XMFLOAT2                                   mTextureSize;
     DirectX::XMFLOAT2                                   mOrigin;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>    mTexture;
+    float                                               mModifier;
+    int                                                 mMoving;
 };

@@ -87,7 +87,9 @@ void Game::Update(DX::StepTimer const& timer)
     }
 
     // --- World updates ---
-    m_stars->Update(dt * 500.f);
+    //m_stars->Update(dt * 500.f);
+    m_layeredBG->Update(dt * -300.f); // 500.f is map speed.. each layer knows how much to throttle
+
     m_ship->Update(dt);
 
     // --- Audio maintenance/demo ---
@@ -112,7 +114,9 @@ void Game::Render()
     m_renderer->BeginWorld();
 
     // Scrolling background
-    m_stars->Draw(m_renderer->World());
+   // m_stars->Draw(m_renderer->World());
+    m_layeredBG->Draw(m_renderer->World());
+
 
     // Static sprite demo
     m_renderer->World()->Draw(m_catTex.Get(), m_screenPos, nullptr, Colors::White, 0.f, m_origin);
@@ -194,8 +198,8 @@ void Game::NewAudioDevice()
 
 void Game::GetDefaultSize(int& width, int& height) const noexcept
 {
-    width = 800;
-    height = 600;
+    width = 1600;
+    height = 900;
 }
 #pragma endregion
 
@@ -209,6 +213,18 @@ void Game::CreateDeviceDependentResources()
 
     // --- Load textures ---
     Microsoft::WRL::ComPtr<ID3D11Resource> res;
+
+
+    m_bgTextures.clear();
+    m_bgTextures.reserve(5);
+
+
+    m_bgTextures.emplace_back(Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>());
+    m_bgTextures.emplace_back(Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>());
+    m_bgTextures.emplace_back(Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>());
+    m_bgTextures.emplace_back(Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>());
+    m_bgTextures.emplace_back(Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>());
+
 
     // Cat (premultiplied alpha recommended)
     DX::ThrowIfFailed(
@@ -232,9 +248,90 @@ void Game::CreateDeviceDependentResources()
     );
 
 
+    // baackground layer 1
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\bgLayer1_2.dds",
+            nullptr,
+            m_bgTextures[0].ReleaseAndGetAddressOf())
+    );
+
+    //  baackground layer 2
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\bgLayer2_2.dds",
+            nullptr,
+            m_bgTextures[1].ReleaseAndGetAddressOf())
+    );
+
+    //  baackground layer 3
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\bgLayer3_2.dds",
+            nullptr,
+            m_bgTextures[2].ReleaseAndGetAddressOf())
+    );
+
+    //  baackground layer 4
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\bgLayer4_2.dds",
+            nullptr,
+            m_bgTextures[3].ReleaseAndGetAddressOf())
+    );
+
+    // baackground layer 5
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\bgLayer5_2.dds",
+            nullptr,
+            m_bgTextures[4].ReleaseAndGetAddressOf())
+    );
+
+    // player sheet
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\WarriorBig3_229x132_2.dds",
+            nullptr,
+            m_playerTex.ReleaseAndGetAddressOf())
+    );
+
+    //  baackground layer 4
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\goblinAtlas300x300.dds",
+            nullptr,
+            m_enemyTex.ReleaseAndGetAddressOf())
+    );
+
+    // baackground layer 5
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\logoImg.dds",
+            nullptr,
+            m_logoTex.ReleaseAndGetAddressOf())
+    );
+
+    // player sheet
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\titleBG.dds",
+            nullptr,
+            m_titleTex.ReleaseAndGetAddressOf())
+    );
+
+
     // Background scroller
     m_stars = std::make_unique<ScrollingBackground>();
+
+    std::vector<int> movings{};
+    movings.resize(5, 1);
+    
+    std::vector<float> modifiers{};
+    modifiers.resize(5);
+    modifiers[0] = 0.2f;
+    modifiers[1] = 0.35f;
+    modifiers[2] = 0.7f;
+    modifiers[3] = 1.f;
+    modifiers[4] = 1.1f;
+
     m_stars->Load(m_backgroundTex.Get());
+
+
+    m_layeredBG = std::make_unique<LayeredScrollingBG>();
+    m_layeredBG->Load(m_bgTextures, modifiers, movings);
+
 
     // Animated sprite
     m_ship = std::make_unique<AnimatedTexture>();
@@ -262,6 +359,10 @@ void Game::CreateWindowSizeDependentResources()
 
     // Resize background and UI anchors
     if (m_stars) m_stars->SetWindow(size.right, size.bottom);
+    // Resize background and UI anchors
+    
+
+    if (m_layeredBG) m_layeredBG->SetWindow(size.right, size.bottom);
 
     // UI text center
     m_fontPos = { float(size.right) / 2.f, float(size.bottom) / 2.f };
@@ -275,10 +376,21 @@ void Game::OnDeviceLost()
     // GPU resources
     m_catTex.Reset();
     m_backgroundTex.Reset();
-    m_textureShip.Reset();
+    for (auto& t : m_bgTextures)
+    {
+       t.Reset();
+    }
 
+
+    m_textureShip.Reset();
+    m_titleTex.Reset();
+    m_logoTex.Reset();
+    m_playerTex.Reset();
+    m_enemyTex.Reset();
     m_ship.reset();
     m_stars.reset();
+    m_layeredBG.reset();
+
     m_font.reset();
 
     m_graphicsMemory.reset();

@@ -9,7 +9,7 @@
   <Identity
     Name="fd5c6b26-36c7-4597-ab34-a398898b4a60"
     Publisher="CN=jlhar"
-    Version="1.0.5.0" />
+    Version="1.0.6.0" />
 
   <mp:PhoneIdentity PhoneProductId="fd5c6b26-36c7-4597-ab34-a398898b4a60" PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
 

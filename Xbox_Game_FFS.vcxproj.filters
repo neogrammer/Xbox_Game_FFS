@@ -30,6 +30,7 @@
     <ClInclude Include="ScrollingBackground.h" />
     <ClInclude Include="SpriteSheet.h" />
     <ClInclude Include="Systems.h" />
+    <ClInclude Include="LayeredScrollingBG.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="Assets\Logo.scale-200.png">
@@ -57,6 +58,33 @@
       <Filter>Assets</Filter>
     </Image>
     <Image Include="Assets\starfield.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\bgLayer1_2.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\bgLayer2_2.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\bgLayer3_2.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\bgLayer4_2.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\bgLayer5_2.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\WarriorBig3_229x132_2.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\goblinAtlas300x300.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\logoImg.dds">
+      <Filter>Assets</Filter>
+    </Image>
+    <Image Include="Assets\titleBG.dds">
       <Filter>Assets</Filter>
     </Image>
   </ItemGroup>

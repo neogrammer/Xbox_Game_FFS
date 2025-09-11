@@ -211,6 +211,7 @@
     </ClInclude>
     <ClInclude Include="DeviceResources.h" />
     <ClInclude Include="Game.h" />
+    <ClInclude Include="LayeredScrollingBG.h" />
     <ClInclude Include="pch.h" />
     <ClInclude Include="ScrollingBackground.h" />
     <ClInclude Include="SpriteSheet.h" />
@@ -244,14 +245,23 @@
     <None Include="Xbox_Game_FFS_TemporaryKey.pfx" />
   </ItemGroup>
   <ItemGroup>
+    <Image Include="Assets\bgLayer1_2.dds" />
+    <Image Include="Assets\bgLayer2_2.dds" />
+    <Image Include="Assets\bgLayer3_2.dds" />
+    <Image Include="Assets\bgLayer4_2.dds" />
+    <Image Include="Assets\bgLayer5_2.dds" />
     <Image Include="Assets\cat.dds" />
+    <Image Include="Assets\goblinAtlas300x300.dds" />
     <Image Include="Assets\Logo.scale-200.png" />
+    <Image Include="Assets\logoImg.dds" />
     <Image Include="Assets\shipanimated.dds" />
     <Image Include="Assets\SmallLogo.scale-200.png" />
     <Image Include="Assets\SplashScreen.scale-200.png" />
     <Image Include="Assets\SpriteSheetSample.dds" />
     <Image Include="Assets\starfield.dds" />
     <Image Include="Assets\StoreLogo.png" />
+    <Image Include="Assets\titleBG.dds" />
+    <Image Include="Assets\WarriorBig3_229x132_2.dds" />
     <Image Include="Assets\WideLogo.scale-200.png" />
   </ItemGroup>
   <ItemGroup>

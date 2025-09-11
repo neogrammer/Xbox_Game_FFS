@@ -3,10 +3,11 @@
 #include "DeviceResources.h"
 #include "StepTimer.h"
 #include "AnimatedTexture.h"
-#include "ScrollingBackground.h"
+#include "LayeredScrollingBG.h"
 #include "Systems.h"  // << your new systems header
-
 #include <memory>
+#include <exception>
+#include <stdexcept>
 #include <wrl/client.h>
 
 class Game final : public DX::IDeviceNotify
@@ -74,11 +75,26 @@ private:
     // Textures / fonts
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_catTex;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_backgroundTex;
+
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_titleTex;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_logoTex;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_playerTex;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_enemyTex;
+
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_textureShip;
     std::unique_ptr<DirectX::SpriteFont>             m_font;
 
+
+
     // Helpers you already had
     std::unique_ptr<ScrollingBackground> m_stars;
+
+    std::unique_ptr<LayeredScrollingBG> m_layeredBG;
+
+    std::vector<Microsoft::WRL::ComPtr<ID3D11ShaderResourceView>> m_bgTextures{};
+
+
+
     std::unique_ptr<AnimatedTexture>     m_ship;
 
     // Simple player stub (we’ll expand later)
