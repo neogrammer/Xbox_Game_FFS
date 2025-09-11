@@ -99,103 +99,54 @@ void Game::Update(DX::StepTimer const& timer)
 {
   
 
-    float elapsedTime = float(timer.GetElapsedSeconds());
-    
-    elapsedTime;
+//    float elapsedTime = float(timer.GetElapsedSeconds());
+  
 
-    // setup gamepad for movement and aiming
-    auto pad = m_gamePad->GetState(0);
+    float dt = float(timer.GetElapsedSeconds());
+
+    auto pad = m_gamePad->GetState(0, GamePad::DEAD_ZONE_INDEPENDENT_AXES);
+    
+    m_buttons.Update(pad);
     if (pad.IsConnected())
     {
-        m_buttons.Update(pad);
+        
 
         if (pad.IsViewPressed())
         {
             ExitGame();
         }
 
-        // Orbit Camera
-        if (pad.IsLeftStickPressed())
-        {
+
+        Vector2 ls(pad.thumbSticks.leftX, -pad.thumbSticks.leftY);
+        if (ls.LengthSquared() < 0.01f) ls = Vector2::Zero;
+
+
+
+        m_player.pos += ls * m_player.speed * dt;
+
+
+
+        // Clamp to screen
+       // float w = 64.f, h = 64.f; // sprite approx; adjust to your ship frame
+        Vector2 tl{0.f,0.f};
+        Vector2 br{ float(m_worldRect.right - 64.f), float(m_worldRect.bottom - 64.f) };
+        m_player.pos.Clamp(tl, br);
         
-        }
-        else
-        {
-          
-        }
+        // --- rumble while A is held ---
+        float rumble = pad.IsAPressed() ? 0.5f : 0.0f; // on while held
+        m_gamePad->SetVibration(0, rumble, rumble);
 
-        m_gamePad->SetVibration(0, pad.triggers.left, pad.triggers.right);
-
-
-        // FPS Controls
-       /* if (pad.IsLeftStickPressed())
-        {
-            m_yaw = m_pitch = 0.f;
-        }
-        else
-        {
-            m_yaw += -pad.thumbSticks.leftX * ROTATION_GAIN * elapsedTime;
-            m_pitch += pad.thumbSticks.leftY * ROTATION_GAIN * elapsedTime;
-        }
-
-        {
-            float left = (pad.IsAPressed()) ? 1.f : 0;
-            float right = (pad.IsBPressed()) ? 1.f : 0;
-
-            m_gamePad->SetVibration(0, pad.triggers.left / 4.f, pad.triggers.right / 4.f);
-        }*/
+        //// Fun: short rumble on A press
+        //if (m_buttons.a == GamePad::ButtonStateTracker::PRESSED)
+        //    m_gamePad->SetVibration(0, 0.5f, 0.5f);
     }
-    else
-    {
-        m_buttons.Reset();
-    }
+    else { m_buttons.Reset();  m_gamePad->SetVibration(0, 0.0f, 0.0f);    }
+
+    // existing updates
+    m_stars->Update(dt * 500.f);
+    m_ship->Update(dt);
 
 
-    // Orbit Controls
-
-    // Limit to avoid looking directly up or down
-   
-
-   
-
-
-    // A Button Handler
-    if (m_buttons.a == GamePad::ButtonStateTracker::PRESSED) // happens once if held down
-    {
-    
-    }
-
-    // FPS Controls
-    //// NOW, limit pitch to straight up or straight down
-    //constexpr float limit = XM_PIDIV2 - 0.01f;
-    //m_pitch = std::max(-limit, m_pitch);
-    //m_pitch = std::min(+limit, m_pitch);
-
-    //// keep longitude in sane range by wrapping
-    //if (m_yaw > XM_PI)
-    //{
-    //    m_yaw -= XM_2PI;
-    //}
-    //else if (m_yaw < -XM_PI)
-    //{
-    //    m_yaw += XM_2PI;
-    //}
-
-    //float y = sinf(m_pitch);
-    //float r = cosf(m_pitch);
-    //float z = r * cosf(m_yaw);
-    //float x = r * sinf(m_yaw);
-
-    //XMVECTOR lookAt = m_cameraPos + Vector3(x, y, z);
-
-    //m_view = XMMatrixLookAtRH(m_cameraPos, lookAt, Vector3::Up);
-
-  
-    // scrolling bg update
-    m_stars->Update(elapsedTime * 500);
-
-    // ship animation update
-    m_ship->Update(elapsedTime);
 
     m_audioTimerAcc -= (float)timer.GetElapsedSeconds();
     if (m_audioTimerAcc < 0)
@@ -348,7 +299,7 @@ void Game::Render()
     m_spriteBatchShip->Begin();
     
 
-    m_ship->Draw(m_spriteBatchShip.get(), m_shipPos);
+    m_ship->Draw(m_spriteBatchShip.get(), m_player.pos);
     
     m_spriteBatchShip->End();
 
@@ -611,7 +562,7 @@ void Game::CreateDeviceDependentResources()
 void Game::CreateWindowSizeDependentResources()
 {
     auto size = m_deviceResources->GetOutputSize();
-
+    m_worldRect = size;
     //sprite setup and positioning
     m_spriteBatch->SetRotation(m_deviceResources->GetRotation());
     m_spriteBatch->SetViewport(m_deviceResources->GetScreenViewport());
@@ -661,7 +612,7 @@ void Game::OnDeviceLost()
     m_stars.reset();
     m_backgroundTex.Reset();
 
-    m_spriteBatch.reset();
+    m_spriteBatchFont.reset();
 
     m_font.reset();
 }

@@ -71,6 +71,13 @@ private:
     std::unique_ptr<DirectX::GamePad> m_gamePad;
     DirectX::GamePad::ButtonStateTracker m_buttons;
 
+    struct Player {
+        DirectX::SimpleMath::Vector2 pos{ 100,100 };
+        float speed = 250.f; // px/sec
+    };
+    Player m_player;
+    RECT m_worldRect{};
+
     // 2D Sprite Image
     // texture
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture;
@@ -89,6 +96,7 @@ private:
 
     // for strecthing a sprite
    // RECT m_stretchRect;
+
 
 
     // background image stuff

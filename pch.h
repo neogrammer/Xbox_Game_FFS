@@ -34,6 +34,7 @@
 #include <cstring>
 #include <system_error>
 #include <tuple>
+#include <algorithm>
 
 #include <pix.h>
 
