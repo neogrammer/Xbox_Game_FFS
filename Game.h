@@ -1,31 +1,25 @@
-//
-// Game.h
-//
-
 #pragma once
 
 #include "DeviceResources.h"
 #include "StepTimer.h"
 #include "AnimatedTexture.h"
 #include "ScrollingBackground.h"
+#include "Systems.h"  // << your new systems header
 
 #include <memory>
+#include <wrl/client.h>
 
-
-// A basic game implementation that creates a D3D11 device and
-// provides a game loop.
 class Game final : public DX::IDeviceNotify
 {
 public:
-
     Game() noexcept(false);
     ~Game() = default;
 
     Game(Game&&) = default;
-    Game& operator= (Game&&) = default;
+    Game& operator=(Game&&) = default;
 
     Game(Game const&) = delete;
-    Game& operator= (Game const&) = delete;
+    Game& operator=(Game const&) = delete;
 
     // Initialization and management
     void Initialize(IUnknown* window, int width, int height, DXGI_MODE_ROTATION rotation);
@@ -45,90 +39,52 @@ public:
     void OnDisplayChange();
     void OnWindowSizeChanged(int width, int height, DXGI_MODE_ROTATION rotation);
     void ValidateDevice();
-    void NewAudioDevice();
+    void NewAudioDevice(); // no-op hook (kept for parity)
 
     // Properties
-    void GetDefaultSize( int& width, int& height ) const noexcept;
+    void GetDefaultSize(int& width, int& height) const noexcept;
 
 private:
-
     void Update(DX::StepTimer const& timer);
     void Render();
-
     void Clear();
 
     void CreateDeviceDependentResources();
     void CreateWindowSizeDependentResources();
 
-    // Device resources.
-    std::unique_ptr<DX::DeviceResources>    m_deviceResources;
+    // Device + timing
+    std::unique_ptr<DX::DeviceResources> m_deviceResources;
+    DX::StepTimer                        m_timer;
 
-    // Rendering loop timer.
-    DX::StepTimer                           m_timer;
-    
-    // directxtk stuff
+    // Systems
+    std::unique_ptr<Engine::Assets>       m_assets;
+    std::unique_ptr<Engine::Render2D>     m_renderer;
+    std::unique_ptr<Engine::InputSystem>  m_input;
+    std::unique_ptr<Engine::AudioSystem>  m_audio;
     std::unique_ptr<DirectX::GraphicsMemory> m_graphicsMemory;
-    std::unique_ptr<DirectX::GamePad> m_gamePad;
-    DirectX::GamePad::ButtonStateTracker m_buttons;
 
-    struct Player {
-        DirectX::SimpleMath::Vector2 pos{ 100,100 };
-        float speed = 250.f; // px/sec
-    };
-    Player m_player;
-    RECT m_worldRect{};
+    // World/state basics
+    RECT m_worldRect{};          // window size in pixels
+    RECT m_fullscreenRect{};     // for fullscreen draws if needed
+    DirectX::SimpleMath::Vector2 m_fontPos{};   // UI text center
+    DirectX::SimpleMath::Vector2 m_origin{};    // sprite origin
+    DirectX::SimpleMath::Vector2 m_screenPos{ 20.f, 20.f }; // demo sprite pos
 
-    // 2D Sprite Image
-    // texture
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_texture;
-    // properties
-    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatch;  // encapsulates all the vertex buffer and all that dx jank
-    DirectX::SimpleMath::Vector2 m_screenPos;
-    DirectX::SimpleMath::Vector2 m_origin;
-
-    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatchShip;
-    std::unique_ptr<AnimatedTexture> m_ship;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_textureShip;
-    DirectX::SimpleMath::Vector2 m_shipPos;
-
-    // for tiling a sprite
-//    RECT m_tileRect;
-
-    // for strecthing a sprite
-   // RECT m_stretchRect;
-
-
-
-    // background image stuff
-    RECT m_fullscreenRect;
-    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_background;
-
-    // scrolling background
-    std::unique_ptr<ScrollingBackground> m_stars;
+    // Content
+    // Textures / fonts
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_catTex;
     Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_backgroundTex;
+    Microsoft::WRL::ComPtr<ID3D11ShaderResourceView> m_textureShip;
+    std::unique_ptr<DirectX::SpriteFont>             m_font;
 
-    // Blend state stuff
-    std::unique_ptr<DirectX::CommonStates> m_states;
+    // Helpers you already had
+    std::unique_ptr<ScrollingBackground> m_stars;
+    std::unique_ptr<AnimatedTexture>     m_ship;
 
-    std::unique_ptr<DirectX::SpriteFont> m_font;
+    // Simple player stub (we’ll expand later)
+    struct Player { DirectX::SimpleMath::Vector2 pos{ 100,100 }; float speed = 250.f; } m_player;
 
-
-    // text stuff
-    DirectX::SimpleMath::Vector2 m_fontPos;
-    std::unique_ptr<DirectX::SpriteBatch> m_spriteBatchFont;
-
-
-    // Sound stuff
-    std::unique_ptr<DirectX::AudioEngine>                                   m_audEngine;
-    std::unique_ptr<DirectX::WaveBank>                                      m_waveBank;
-    std::unique_ptr<DirectX::SoundEffect>                                   m_soundEffect;
-    std::unique_ptr<DirectX::SoundEffectInstance>                           m_effect1;
-    std::unique_ptr<DirectX::SoundEffectInstance>                           m_effect2;
-
-
-    uint32_t                                                                m_audioEvent;
-    float                                                                   m_audioTimerAcc;
-    bool                                                                    m_retryDefault;
-
-
+    // Audio demo counters
+    uint32_t m_audioEvent = 0;
+    float    m_audioTimerAcc = 0.f;
 };

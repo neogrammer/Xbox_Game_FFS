@@ -1,38 +1,18 @@
-//
-// Game.cpp
-//
-
 #include "pch.h"
 #include "Game.h"
 
-
-extern void ExitGame() noexcept;
-
 using namespace DirectX;
 using namespace DirectX::SimpleMath;
-
 using Microsoft::WRL::ComPtr;
-namespace
-{
-    const XMVECTORF32 ROOM_BOUNDS = { 8.f, 6.f, 12.f, 0.f };
-    constexpr float ROTATION_GAIN = 0.7f;
 
-    constexpr float c_defaultPhi = XM_2PI / 6.0f;
-    constexpr float c_defaultRadius = 3.3f;
-    constexpr float c_minRadius = 0.1f;
-    constexpr float c_maxRadius = 5.f;
-}
+extern void ExitGame() noexcept;
 
 Game::Game() noexcept(false)
 {
     m_deviceResources = std::make_unique<DX::DeviceResources>();
-    // TODO: Provide parameters for swapchain format, depth/stencil format, and backbuffer count.
-    //   Add DX::DeviceResources::c_AllowTearing to opt-in to variable rate displays.
-    //   Add DX::DeviceResources::c_EnableHDR for HDR10 display.
     m_deviceResources->RegisterDeviceNotify(this);
 }
 
-// Initialize the Direct3D resources required to run.
 void Game::Initialize(IUnknown* window, int width, int height, DXGI_MODE_ROTATION rotation)
 {
     m_deviceResources->SetWindow(window, width, height, rotation);
@@ -40,355 +20,122 @@ void Game::Initialize(IUnknown* window, int width, int height, DXGI_MODE_ROTATIO
     m_deviceResources->CreateDeviceResources();
     CreateDeviceDependentResources();
 
+    // --- Create systems ONCE here ---
+    m_input = std::make_unique<Engine::InputSystem>();
+    m_audio = std::make_unique<Engine::AudioSystem>();
+    m_renderer = std::make_unique<Engine::Render2D>();
+    m_assets = std::make_unique<Engine::Assets>();
+
+    auto device = m_deviceResources->GetD3DDevice();
+    auto context = m_deviceResources->GetD3DDeviceContext();
+
+ 
     m_deviceResources->CreateWindowSizeDependentResources();
     CreateWindowSizeDependentResources();
 
-    // TODO: Change the timer settings if you want something other than the default variable timestep mode.
-    // e.g. for 60 FPS fixed timestep update logic, call:
-    
+    // Fixed 60 FPS
     m_timer.SetFixedTimeStep(true);
-    m_timer.SetTargetElapsedSeconds(1.0 / 60);
-    
-    m_gamePad = std::make_unique<GamePad>();
+    m_timer.SetTargetElapsedSeconds(1.0 / 60.0);
 
-    // Create DirectXTK for Audio objects
-    AUDIO_ENGINE_FLAGS eflags = AudioEngine_Default;
-#ifdef _DEBUG
-    eflags |= AudioEngine_Debug;
-#endif
+    // Audio
+    m_audio->Initialize();
+    m_audio->LoadBasic(L"Assets\\adpcmdroid.xwb", L"Assets\\MusicMono_adpcm.wav");
+    m_audioTimerAcc = 4.f;
 
-    m_audEngine = std::make_unique<AudioEngine>(eflags);
+    // Renderer + asset registry
+    m_assets->Init(device, context);
+    m_renderer->Init(context, m_assets->States());
 
-    m_audioEvent = 0;
-    m_audioTimerAcc = 10.f;
-    m_retryDefault = false;
-
-    m_waveBank = std::make_unique<WaveBank>(m_audEngine.get(), L"adpcmdroid.xwb");
-    m_soundEffect = std::make_unique<SoundEffect>(m_audEngine.get(), L"MusicMono_adpcm.wav");
-    m_effect1 = m_soundEffect->CreateInstance();
-    m_effect2 = m_waveBank->CreateInstance(10);
-
-    m_effect1->Play(true);
-    m_effect2->Play();
-
-
+    // Viewport/rotation handed off in CreateWindowSizeDependentResources()
 }
 
 #pragma region Frame Update
-// Executes the basic game loop.
 void Game::Tick()
 {
     m_timer.Tick([&]()
-    {
-        Update(m_timer);
-    });
-
-    // Only update audio engine once per frame
-    if (!m_audEngine->IsCriticalError() && m_audEngine->Update())
-    {
-        // Setup a retry in 1 second
-        m_audioTimerAcc = 1.f;
-        m_retryDefault = true;
-    }
+        {
+            Update(m_timer);
+        });
 
     Render();
 }
 
-// Updates the world.
 void Game::Update(DX::StepTimer const& timer)
 {
-  
-
-//    float elapsedTime = float(timer.GetElapsedSeconds());
-  
-
     float dt = float(timer.GetElapsedSeconds());
+    if (dt < 0.f) dt = 0.f;
+    m_audio->TickDt(dt);
 
-    auto pad = m_gamePad->GetState(0, GamePad::DEAD_ZONE_INDEPENDENT_AXES);
-    
-    m_buttons.Update(pad);
-    if (pad.IsConnected())
+    // --- Input ---
+    Engine::InputState in{};
+    m_input->Update(in);
+
+    if (in.connected)
     {
-        
+        if (in.viewPressed) { ExitGame(); return; }
 
-        if (pad.IsViewPressed())
-        {
-            ExitGame();
-        }
+        // movement
+        m_player.pos += in.leftStick * m_player.speed * dt;
 
-
-        Vector2 ls(pad.thumbSticks.leftX, -pad.thumbSticks.leftY);
-        if (ls.LengthSquared() < 0.01f) ls = Vector2::Zero;
-
-
-
-        m_player.pos += ls * m_player.speed * dt;
-
-
-
-        // Clamp to screen
-       // float w = 64.f, h = 64.f; // sprite approx; adjust to your ship frame
-        Vector2 tl{0.f,0.f};
+        // clamp to screen (assuming ~64x64 sprite, top-left origin)
+        Vector2 tl{ 0.f, 0.f };
         Vector2 br{ float(m_worldRect.right - 64.f), float(m_worldRect.bottom - 64.f) };
         m_player.pos.Clamp(tl, br);
-        
-        // --- rumble while A is held ---
-        float rumble = pad.IsAPressed() ? 0.5f : 0.0f; // on while held
-        m_gamePad->SetVibration(0, rumble, rumble);
 
-        //// Fun: short rumble on A press
-        //if (m_buttons.a == GamePad::ButtonStateTracker::PRESSED)
-        //    m_gamePad->SetVibration(0, 0.5f, 0.5f);
+        // rumble while A is held
+        if (in.aHeld) m_input->SetVibration(0.5f, 0.5f);
     }
-    else { m_buttons.Reset();  m_gamePad->SetVibration(0, 0.0f, 0.0f);    }
 
-    // existing updates
+    // --- World updates ---
     m_stars->Update(dt * 500.f);
     m_ship->Update(dt);
 
-
-
-    m_audioTimerAcc -= (float)timer.GetElapsedSeconds();
-    if (m_audioTimerAcc < 0)
-    {
-        if (m_retryDefault)
-        {
-            m_retryDefault = false;
-            if (m_audEngine->Reset())
-            {
-                // Restart looping audio
-                m_effect1->Play(true);
-            }
-        }
-        else
-        {
-            m_audioTimerAcc = 4.f;
-
-            m_waveBank->Play(m_audioEvent++);
-
-            if (m_audioEvent >= 11)
-                m_audioEvent = 0;
-        }
+    // --- Audio maintenance/demo ---
+    m_audioTimerAcc -= dt;
+    if (m_audioTimerAcc < 0.f) {
+        m_audioTimerAcc = 4.f;
+        m_audio->PlaySfxFromBank((m_audioEvent++) % 11);
     }
-
-
+    m_audio->Update();
 }
 #pragma endregion
 
 #pragma region Frame Render
-// Draws the scene.
 void Game::Render()
 {
-    // Don't try to render anything before the first Update.
     if (m_timer.GetFrameCount() == 0)
-    {
         return;
-    }
 
     Clear();
 
-    auto context = m_deviceResources->GetD3DDeviceContext();
-    context;
-  //  PIXBeginEvent(context, PIX_COLOR_DEFAULT, L"Render");
+    // World layer (identity view for now; camera comes later)
+    m_renderer->BeginWorld();
 
-    // mesh
-    //m_room->Draw(Matrix::Identity, m_view, m_proj,
-    //    m_roomColor, m_roomTex.Get());
+    // Scrolling background
+    m_stars->Draw(m_renderer->World());
 
+    // Static sprite demo
+    m_renderer->World()->Draw(m_catTex.Get(), m_screenPos, nullptr, Colors::White, 0.f, m_origin);
 
-    
+    // Animated sprite at player position
+    m_ship->Draw(m_renderer->World(), m_player.pos);
 
-    // without pre-mult alpha
-  /*  m_spriteBatch->Begin(SpriteSortMode_Deferred, m_states->NonPremultiplied());
+    m_renderer->EndWorld();
 
-    m_spriteBatch->Draw(m_texture.Get(), m_screenPos, nullptr,
-        Colors::White, 0.f, m_origin);
-
-    m_spriteBatch->End();*/
-
-
-    // sprite  with pre-mult alpha
-    // draw normal
-    //m_spriteBatch->Begin();
-
-    //m_spriteBatch->Draw(m_texture.Get(), m_screenPos, nullptr,
-    //    Colors::White, 0.f, m_origin);
-
-    //m_spriteBatch->End();
-
-    // rotate
-    //float time = float(m_timer.GetTotalSeconds());
-
-   // m_spriteBatch->Begin();
-
-    //m_spriteBatch->Draw(m_texture.Get(), m_screenPos, nullptr,
-    //    Colors::White, cosf(time) * 4.f, m_origin);
-
-    //m_spriteBatch->End();
-
-
-    // Scaling Srptie
-    /*float time = float(m_timer.GetTotalSeconds());
-
-    m_spriteBatch->Begin();
-
-    m_spriteBatch->Draw(m_texture.Get(), m_screenPos, nullptr,
-        Colors::White, 0.f, m_origin,
-        cosf(time) + 2.f);
-
-    m_spriteBatch->End();*/
-
-    // tinting sprite
-
-    //m_spriteBatch->Begin();
-
-    //m_spriteBatch->Draw(m_texture.Get(), m_screenPos, nullptr,
-    //    Colors::Green, 0.f, m_origin);
-
-    //m_spriteBatch->End();
-
-
-    // TILING a sprite
-    //m_spriteBatch->Begin(SpriteSortMode_Deferred, nullptr,
-    //    m_states->LinearWrap());
-
-    //m_spriteBatch->Draw(m_texture.Get(), m_screenPos, &m_tileRect,
-    //    Colors::White, 0.f, m_origin);
-
-    //m_spriteBatch->End();
-
-    // Stretching a sprite
-    //m_spriteBatch->Begin();
-
-    //m_spriteBatch->Draw(m_texture.Get(), m_stretchRect, nullptr,
-    //    Colors::White);
-
-    //m_spriteBatch->End();
-
-
-    // with background image
-
-    
-
-
-    m_spriteBatch->Begin();
-
-    //scrolling bg
-    m_stars->Draw(m_spriteBatch.get());
-    
-    // cat
-    m_spriteBatch->Draw(m_texture.Get(), m_screenPos, nullptr,
-        Colors::White, 0.f, m_origin);
-
-    m_spriteBatch->End();
-
-
-   // m_spriteBatch->Begin();
-    // bg image
-   // m_spriteBatch->Draw(m_background.Get(), m_fullscreenRect);
-    //kitty
-    //m_spriteBatch->Draw(m_texture.Get(), m_screenPos, nullptr,
-     //   Colors::White, 0.f, m_origin);
-    //m_spriteBatch->End();
-
-     
-     
-     // ship
-
-
-    m_spriteBatchShip->Begin();
-    
-
-    m_ship->Draw(m_spriteBatchShip.get(), m_player.pos);
-    
-    m_spriteBatchShip->End();
-
-  /*  m_spriteBatchFont->Begin();
-
-    const wchar_t* output = L"Press Start";
-
-    Vector2 origin = m_font->MeasureString(output) / 2.f;
-
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos, Colors::White, 0.f, origin);
-
-    m_spriteBatchFont->End();*/
-
-    // using wstrings with font text
-    /*std::wstring output = std::wstring(L"Press") + std::wstring(L" Start");
-
-    m_spriteBatchFont->Begin();
-
-    Vector2 origin = m_font->MeasureString(output.c_str()) / 2.f;
-
-    m_font->DrawString(m_spriteBatchFont.get(), output.c_str(),
-        m_fontPos, Colors::White, 0.f, origin);
-
-    m_spriteBatchFont->End();*/
-
-    // ascii Text font
-  /*  const char* ascii = "Hello World";
-    std::wstring_convert<std::codecvt_utf8<wchar_t>> converter;
-    std::wstring output = converter.from_bytes(ascii);
-
-    m_spriteBatchFont->Begin();
-
-    Vector2 origin = m_font->MeasureString(output.c_str()) / 2.f;
-
-    m_font->DrawString(m_spriteBatchFont.get(), output.c_str(),
-        m_fontPos, Colors::White, 0.f, origin);
-
-    m_spriteBatchFont->End();*/
-
-    // Add Drop Shadow to text
-  /*  m_spriteBatchFont->Begin();
-
+    // UI layer
+    m_renderer->BeginUI();
     const wchar_t* output = L"Hello World";
-
     Vector2 origin = m_font->MeasureString(output) / 2.f;
+    m_font->DrawString(m_renderer->UI(), output, m_fontPos, Colors::White, 0.f, origin);
+    m_renderer->EndUI();
 
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos + Vector2(1.f, 1.f), Colors::Black, 0.f, origin);
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos + Vector2(-1.f, 1.f), Colors::Black, 0.f, origin);
-
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos, Colors::White, 0.f, origin);
-
-    m_spriteBatchFont->End();*/
-
-    //  OUTLINE TEXT
-    m_spriteBatchFont->Begin();
-
-    const wchar_t* output = L"Hello World";
-
-    Vector2 origin = m_font->MeasureString(output) / 2.f;
-
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos + Vector2(1.f, 1.f), Colors::Orange, 0.f, origin);
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos + Vector2(-1.f, 1.f), Colors::Red, 0.f, origin);
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos + Vector2(-1.f, -1.f), Colors::Purple, 0.f, origin);
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos + Vector2(1.f, -1.f), Colors::Green, 0.f, origin);
-
-    m_font->DrawString(m_spriteBatchFont.get(), output,
-        m_fontPos, Colors::White, 0.f, origin);
-
-    m_spriteBatchFont->End();
-
-    // Show the new frame.
     m_deviceResources->Present();
     m_graphicsMemory->Commit();
 }
 
-// Helper method to clear the back buffers.
 void Game::Clear()
 {
     auto context = m_deviceResources->GetD3DDeviceContext();
-  
-    // Clear the views.
     auto renderTarget = m_deviceResources->GetRenderTargetView();
     auto depthStencil = m_deviceResources->GetDepthStencilView();
 
@@ -396,47 +143,30 @@ void Game::Clear()
     context->ClearDepthStencilView(depthStencil, D3D11_CLEAR_DEPTH | D3D11_CLEAR_STENCIL, 1.0f, 0);
     context->OMSetRenderTargets(1, &renderTarget, depthStencil);
 
-    // Set the viewport.
     const auto viewport = m_deviceResources->GetScreenViewport();
     context->RSSetViewports(1, &viewport);
-
-   
- }
+}
 #pragma endregion
 
 #pragma region Message Handlers
-// Message handlers
-void Game::OnActivated()
-{
-    m_gamePad->Resume();
-    m_buttons.Reset();
-}
-
-void Game::OnDeactivated()
-{
-    m_gamePad->Suspend();
-}
+void Game::OnActivated() { if (m_input) m_input->Resume(); }
+void Game::OnDeactivated() { if (m_input) m_input->Suspend(); }
 
 void Game::OnSuspending()
 {
-    m_audEngine->Suspend();
+    if (m_audio) m_audio->Suspend();
 
     auto context = m_deviceResources->GetD3DDeviceContext();
     context->ClearState();
 
     m_deviceResources->Trim();
-
-    // TODO: Game is being power-suspended.
 }
 
 void Game::OnResuming()
 {
     m_timer.ResetElapsedTime();
-
-    m_gamePad->Resume();
-    m_buttons.Reset();
-
-    m_audEngine->Resume();
+    if (m_audio) m_audio->Resume();
+    if (m_input) m_input->Resume();
 }
 
 void Game::OnDisplayChange()
@@ -450,8 +180,6 @@ void Game::OnWindowSizeChanged(int width, int height, DXGI_MODE_ROTATION rotatio
         return;
 
     CreateWindowSizeDependentResources();
-
-    // TODO: Game window is being resized.
 }
 
 void Game::ValidateDevice()
@@ -459,168 +187,120 @@ void Game::ValidateDevice()
     m_deviceResources->ValidateDevice();
 }
 
-
 void Game::NewAudioDevice()
 {
-    if (m_audEngine && !m_audEngine->IsAudioDevicePresent())
-    {
-        // Setup a retry in 1 second
-        m_audioTimerAcc = 1.f;
-        m_retryDefault = true;
-    }
+    // no-op: AudioSystem handles reset internally
 }
 
-
-// Properties
 void Game::GetDefaultSize(int& width, int& height) const noexcept
 {
-    // TODO: Change to desired default window size (note minimum size is 320x200).
     width = 800;
     height = 600;
 }
 #pragma endregion
 
 #pragma region Direct3D Resources
-// These are the resources that depend on the device.
 void Game::CreateDeviceDependentResources()
 {
     auto device = m_deviceResources->GetD3DDevice();
-
+    auto context = m_deviceResources->GetD3DDeviceContext();
+    context;
     m_graphicsMemory = std::make_unique<GraphicsMemory>(device);
 
-   
+    // --- Load textures ---
+    Microsoft::WRL::ComPtr<ID3D11Resource> res;
 
-    auto context = m_deviceResources->GetD3DDeviceContext();
-   
-    // Sprite stuff
-    m_spriteBatch = std::make_unique<SpriteBatch>(context);
-    ComPtr<ID3D11Resource> resource;
-    // create a DDS Texture instead of using WIC
-
+    // Cat (premultiplied alpha recommended)
     DX::ThrowIfFailed(
-        CreateDDSTextureFromFile(device, L"cat.dds",
-            resource.GetAddressOf(),
-            m_texture.ReleaseAndGetAddressOf()));
+        CreateDDSTextureFromFile(device, L"Assets\\cat.dds",
+            res.GetAddressOf(),
+            m_catTex.ReleaseAndGetAddressOf())
+    );
 
-   /* DX::ThrowIfFailed(
-        CreateWICTextureFromFile(device, L"cat.png",
-            resource.GetAddressOf(),
-            m_texture.ReleaseAndGetAddressOf()));*/
-    ComPtr<ID3D11Texture2D> cat;
-    DX::ThrowIfFailed(resource.As(&cat));
-    CD3D11_TEXTURE2D_DESC catDesc;
-    cat->GetDesc(&catDesc);
-    m_origin.x = 0.f;
-    m_origin.y = 0.f;
-    // tiling
-    //m_tileRect.left = catDesc.Width * 2;
-    //m_tileRect.right = catDesc.Width * 6;
-    //m_tileRect.top = catDesc.Height * 2;
-    //m_tileRect.bottom = catDesc.Height * 6;
-    // Stretching
-    // end of sprite stuff
-
-
-    // Ship Sprite
-    m_spriteBatchShip = std::make_unique<SpriteBatch>(context);
-
-    DX::ThrowIfFailed(CreateWICTextureFromFile(device, L"shipanimated.png",
-        nullptr, m_textureShip.ReleaseAndGetAddressOf()));
-
-    m_ship = std::make_unique<AnimatedTexture>();
-    m_ship->Load(m_textureShip.Get(), 4, 20);
-
-
-    // bg image stuff
+    // Starfield background
     DX::ThrowIfFailed(
-        CreateWICTextureFromFile(device, L"sunset.jpg", nullptr,
-            m_background.ReleaseAndGetAddressOf()));
+        CreateDDSTextureFromFile(device, L"Assets\\starfield.dds",
+            nullptr,
+            m_backgroundTex.ReleaseAndGetAddressOf())
+    );
 
-  
-    //scrolling bg
-    DX::ThrowIfFailed(CreateWICTextureFromFile(device, L"starfield.png",
-        nullptr, m_backgroundTex.ReleaseAndGetAddressOf()));
+    // Animated strip (width = frames * frameWidth)
+    DX::ThrowIfFailed(
+        CreateDDSTextureFromFile(device, L"Assets\\shipanimated.dds",
+            nullptr,
+            m_textureShip.ReleaseAndGetAddressOf())
+    );
 
+
+    // Background scroller
     m_stars = std::make_unique<ScrollingBackground>();
     m_stars->Load(m_backgroundTex.Get());
 
+    // Animated sprite
+    m_ship = std::make_unique<AnimatedTexture>();
+    m_ship->Load(m_textureShip.Get(), 4, 20); // frames, fps
 
-    m_font = std::make_unique<SpriteFont>(device, L"myfile.spritefont");
-
-
-    // text
-    m_spriteBatchFont = std::make_unique<SpriteBatch>(context);
-
-    // BlendState
-    m_states = std::make_unique<CommonStates>(device);
-
-
-
+    // Font (DDS/png doesn’t matter here)
+    m_font = std::make_unique<SpriteFont>(device, L"Assets\\myfile.spritefont");
 }
 
-// Allocate all memory resources that change on a window SizeChanged event.
 void Game::CreateWindowSizeDependentResources()
 {
+
+
     auto size = m_deviceResources->GetOutputSize();
     m_worldRect = size;
-    //sprite setup and positioning
-    m_spriteBatch->SetRotation(m_deviceResources->GetRotation());
-    m_spriteBatch->SetViewport(m_deviceResources->GetScreenViewport());
-    m_screenPos.x = 20.f;
-    m_screenPos.y = 20.f;
+    m_fullscreenRect = size;
 
-    // ship position
-    m_spriteBatchShip->SetRotation(m_deviceResources->GetRotation());
-    m_shipPos.x = float(size.right / 2);
-    m_shipPos.y = float((size.bottom / 2) + (size.bottom / 4));
+    // Renderer needs viewport + rotation
+    auto vp = m_deviceResources->GetScreenViewport();
+    if (m_renderer)
+    {
+        m_renderer->SetViewport(vp);
+        m_renderer->SetRotation(m_deviceResources->GetRotation());
+    }
 
-    m_spriteBatchFont->SetRotation(m_deviceResources->GetRotation());
-    m_fontPos.x = float(size.right) / 2.f;
-    m_fontPos.y = float(size.bottom) / 2.f;
+    // Resize background and UI anchors
+    if (m_stars) m_stars->SetWindow(size.right, size.bottom);
 
-    // stretching sprite
-    /*m_stretchRect.left = size.right / 4;
-    m_stretchRect.top = size.bottom / 4;
-    m_stretchRect.right = m_stretchRect.left + size.right / 2;
-    m_stretchRect.bottom = m_stretchRect.top + size.bottom / 2;*/
+    // UI text center
+    m_fontPos = { float(size.right) / 2.f, float(size.bottom) / 2.f };
 
-
-
-    // bg image stuff
-    m_fullscreenRect = m_deviceResources->GetOutputSize();
-
-
-
-    //scrolling bg stuff
-    m_stars->SetWindow(size.right, size.bottom);
+    // demo sprite origin stays top-left for now
+    m_origin = { 0.f, 0.f };
 }
 
 void Game::OnDeviceLost()
 {
-    m_graphicsMemory.reset();
-
-    m_states.reset();
-
-    // sprite stuff
-    m_spriteBatch.reset();
-    m_texture.Reset();
-
-    m_ship.reset();
-    m_spriteBatchShip.reset();
+    // GPU resources
+    m_catTex.Reset();
+    m_backgroundTex.Reset();
     m_textureShip.Reset();
 
+    m_ship.reset();
     m_stars.reset();
-    m_backgroundTex.Reset();
-
-    m_spriteBatchFont.reset();
-
     m_font.reset();
+
+    m_graphicsMemory.reset();
+
+    // Recreate SpriteBatch containers with device context later
+    m_renderer.reset();
+    m_assets.reset();
 }
 
 void Game::OnDeviceRestored()
 {
-    CreateDeviceDependentResources();
+    // Recreate renderer/asset seams then reload resources
+    if (!m_assets)   m_assets = std::make_unique<Engine::Assets>();
+    if (!m_renderer) m_renderer = std::make_unique<Engine::Render2D>();
 
+    auto device = m_deviceResources->GetD3DDevice();
+    auto context = m_deviceResources->GetD3DDeviceContext();
+
+    m_assets->Init(device, context);
+    m_renderer->Init(context, m_assets->States());
+
+    CreateDeviceDependentResources();
     CreateWindowSizeDependentResources();
 }
 #pragma endregion

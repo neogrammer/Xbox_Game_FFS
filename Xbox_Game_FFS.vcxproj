@@ -215,6 +215,7 @@
     <ClInclude Include="ScrollingBackground.h" />
     <ClInclude Include="SpriteSheet.h" />
     <ClInclude Include="StepTimer.h" />
+    <ClInclude Include="Systems.h" />
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="DeviceResources.cpp" />
@@ -233,37 +234,31 @@
     <AppxManifest Include="Package.appxmanifest">
       <SubType>Designer</SubType>
     </AppxManifest>
-    <None Include="ADPCMdroid.xwb">
+    <None Include="Assets\ADPCMdroid.xwb">
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</DeploymentContent>
     </None>
-    <None Include="myfile.spritefont">
+    <None Include="Assets\myfile.spritefont">
       <DeploymentContent Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">true</DeploymentContent>
     </None>
     <None Include="packages.config" />
     <None Include="Xbox_Game_FFS_TemporaryKey.pfx" />
   </ItemGroup>
   <ItemGroup>
+    <Image Include="Assets\cat.dds" />
     <Image Include="Assets\Logo.scale-200.png" />
+    <Image Include="Assets\shipanimated.dds" />
     <Image Include="Assets\SmallLogo.scale-200.png" />
     <Image Include="Assets\SplashScreen.scale-200.png" />
+    <Image Include="Assets\SpriteSheetSample.dds" />
+    <Image Include="Assets\starfield.dds" />
     <Image Include="Assets\StoreLogo.png" />
     <Image Include="Assets\WideLogo.scale-200.png" />
-    <Image Include="cat.dds" />
-    <Image Include="cat.png" />
-    <Image Include="roomtexture.dds" />
-    <Image Include="shipanimated.dds" />
-    <Image Include="shipanimated.png" />
-    <Image Include="SpriteSheetSample.dds" />
-    <Image Include="SpriteSheetSample.png" />
-    <Image Include="starfield.dds" />
-    <Image Include="starfield.png" />
-    <Image Include="sunset.jpg" />
   </ItemGroup>
   <ItemGroup>
-    <Text Include="SpriteSheetSample.txt" />
+    <Media Include="Assets\musicmono_adpcm.wav" />
   </ItemGroup>
   <ItemGroup>
-    <Media Include="musicmono_adpcm.wav" />
+    <Text Include="Assets\SpriteSheetSample.txt" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

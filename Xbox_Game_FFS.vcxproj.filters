@@ -29,6 +29,7 @@
     <ClInclude Include="AnimatedTexture.h" />
     <ClInclude Include="ScrollingBackground.h" />
     <ClInclude Include="SpriteSheet.h" />
+    <ClInclude Include="Systems.h" />
   </ItemGroup>
   <ItemGroup>
     <Image Include="Assets\Logo.scale-200.png">
@@ -46,34 +47,16 @@
     <Image Include="Assets\WideLogo.scale-200.png">
       <Filter>Assets</Filter>
     </Image>
-    <Image Include="roomtexture.dds">
+    <Image Include="Assets\cat.dds">
       <Filter>Assets</Filter>
     </Image>
-    <Image Include="cat.png">
+    <Image Include="Assets\shipanimated.dds">
       <Filter>Assets</Filter>
     </Image>
-    <Image Include="cat.dds">
+    <Image Include="Assets\SpriteSheetSample.dds">
       <Filter>Assets</Filter>
     </Image>
-    <Image Include="sunset.jpg">
-      <Filter>Assets</Filter>
-    </Image>
-    <Image Include="shipanimated.png">
-      <Filter>Assets</Filter>
-    </Image>
-    <Image Include="starfield.png">
-      <Filter>Assets</Filter>
-    </Image>
-    <Image Include="SpriteSheetSample.png">
-      <Filter>Assets</Filter>
-    </Image>
-    <Image Include="SpriteSheetSample.dds">
-      <Filter>Assets</Filter>
-    </Image>
-    <Image Include="shipanimated.dds">
-      <Filter>Assets</Filter>
-    </Image>
-    <Image Include="starfield.dds">
+    <Image Include="Assets\starfield.dds">
       <Filter>Assets</Filter>
     </Image>
   </ItemGroup>
@@ -83,13 +66,21 @@
   <ItemGroup>
     <None Include="Xbox_Game_FFS_TemporaryKey.pfx" />
     <None Include="packages.config" />
-    <None Include="myfile.spritefont" />
-    <None Include="ADPCMdroid.xwb" />
+    <None Include="Assets\ADPCMdroid.xwb">
+      <Filter>Assets</Filter>
+    </None>
+    <None Include="Assets\myfile.spritefont">
+      <Filter>Assets</Filter>
+    </None>
   </ItemGroup>
   <ItemGroup>
-    <Text Include="SpriteSheetSample.txt" />
+    <Media Include="Assets\musicmono_adpcm.wav">
+      <Filter>Assets</Filter>
+    </Media>
   </ItemGroup>
   <ItemGroup>
-    <Media Include="musicmono_adpcm.wav" />
+    <Text Include="Assets\SpriteSheetSample.txt">
+      <Filter>Assets</Filter>
+    </Text>
   </ItemGroup>
 </Project>
